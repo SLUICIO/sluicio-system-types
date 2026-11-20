@@ -76,4 +76,4 @@ The full format specification lives in the app repo:
 | kgateway control plane | [`types/kgateway-controller.systemtype.yaml`](types/kgateway-controller.systemtype.yaml) | Configuration a gateway rejected (routes still say Programmed and are not served), a stopped controller, reconcile, translation and status-write failures |
 
 Most of these mirror the built-ins shipped with Sluicio, exported verbatim -
-fork away. Apache Airflow is not a built-in; import it from here.
+fork away.
