@@ -1,0 +1,67 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: kgateway-controller
+label: kgateway control plane
+is_system: true
+detect_prefixes:
+    - kgateway_
+checks:
+    - name: Gateway rejected its configuration
+      description: A proxy rejected the configuration it was sent and keeps serving the last version it accepted. Routes changed since then report Programmed and are not served. The controller log names the resource and the reason ("xds error").
+      metric: kgateway_envoy_xds_rejects_active
+      agg: max
+      op: gt
+      split_by: gateway_name
+      scope: process
+      severity: critical
+      unit: rejections
+      display: true
+    - name: Control plane not running
+      description: The controller stopped reporting kgateway_build_info. Proxies keep serving their last configuration, so traffic carries on, but nothing changes until it is back. Fires on the absence of the metric.
+      metric: kgateway_build_info
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      scope: process
+      severity: critical
+    - name: Reconcile errors
+      description: Reconciles of Gateways or GatewayClasses keep failing. One error per controller at startup is normal and succeeds on retry, so this fires on more than three in the window.
+      metric: kgateway_controller_reconciliations_total
+      agg: increase
+      op: gt
+      threshold: 3
+      attrs:
+        - key: result
+          op: eq
+          value: error
+      split_by: controller
+      scope: process
+      severity: warning
+      unit: reconciles
+    - name: Translation failing
+      description: Translating a gateway's resources into Envoy configuration did not succeed, so that gateway's proxies are not getting new configuration.
+      metric: kgateway_translator_translations_total
+      agg: increase
+      op: gt
+      attrs:
+        - key: result
+          op: neq
+          value: success
+      split_by: name
+      scope: process
+      severity: warning
+      unit: translations
+    - name: Status writes failing
+      description: The controller cannot write status to Gateway API resources, so what kubectl shows about routes and gateways is stale.
+      metric: kgateway_status_writes_total
+      agg: increase
+      op: gt
+      attrs:
+        - key: result
+          op: eq
+          value: error
+      split_by: kind
+      scope: process
+      severity: warning
+      unit: writes

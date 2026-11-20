@@ -1,0 +1,94 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: kgateway
+label: kgateway
+is_system: true
+detect_prefixes: []
+checks:
+    - name: Requests failing
+      description: 'The gateway answered 5xx: Envoy marks those spans failed, whether the backend returned the error or the gateway could not reach it. The span names the URL and the upstream cluster.'
+      signal: trace_error
+      scope: flow
+      trace_threshold: 1
+      window_seconds: 300
+      severity: warning
+    - name: Route points at a missing backend
+      description: A route sends to a backend that does not exist, so the gateway answers 500 without trying (response flag NC). kgateway still accepts the route, with ResolvedRefs false. No backend counter sees this, because no cluster is involved.
+      signal: trace_error
+      attrs:
+        - key: response_flags
+          op: matches
+          value: (^|,)NC(,|$)
+      scope: flow
+      trace_threshold: 1
+      window_seconds: 300
+      severity: warning
+    - name: No healthy backend
+      description: 'Requests found no healthy endpoint for a backend (response flag UH): the Service has no ready pods. Split by Envoy cluster, which kgateway names kube_<namespace>_<service>_<port>.'
+      metric: envoy_cluster_upstream_cx_none_healthy
+      agg: increase
+      op: gt
+      attrs:
+        - key: envoy_cluster_name
+          op: neq
+          value: xds_cluster
+      split_by: envoy_cluster_name
+      scope: flow
+      severity: warning
+      unit: requests
+      display: true
+    - name: Backend refusing connections
+      description: 'Connections to a backend failed (response flag UF): pods are there but nothing listens on the port, or they are restarting. The control plane''s own cluster is left out: losing it is what ''Proxy lost the control plane'' reports.'
+      metric: envoy_cluster_upstream_cx_connect_fail
+      agg: increase
+      op: gt
+      attrs:
+        - key: envoy_cluster_name
+          op: neq
+          value: xds_cluster
+      split_by: envoy_cluster_name
+      scope: flow
+      severity: warning
+      unit: connections
+    - name: Backend timeouts
+      description: Requests to a backend ran past the route's timeout and the gateway answered 504 (response flag UT).
+      metric: envoy_cluster_upstream_rq_timeout
+      agg: increase
+      op: gt
+      split_by: envoy_cluster_name
+      scope: flow
+      severity: warning
+      unit: requests
+    - name: Slow requests
+      description: 'p95 request time through the gateway is high. Tune to your routes: a gateway in front of batch endpoints and one in front of a UI do not share a threshold.'
+      signal: trace_latency
+      scope: flow
+      threshold_ms: 2000
+      window_seconds: 300
+      severity: warning
+      unit: ms
+    - name: Gateway silent
+      description: 'No requests at all in 15 minutes: the gateway, or its trace export, has stopped. Disable on a gateway that legitimately idles.'
+      signal: trace_volume
+      scope: process
+      trace_threshold: 1
+      window_seconds: 900
+      severity: warning
+    - name: Proxy lost the control plane
+      description: The proxy is not connected to kgateway's control plane. It keeps serving its last configuration, so traffic looks fine, but no route or policy change reaches it until the connection is back.
+      metric: envoy_control_plane_connected_state
+      agg: min
+      op: lt
+      threshold: 1
+      scope: process
+      severity: warning
+      display: true
+    - name: Gateway proxy not running
+      description: The proxy stopped reporting envoy_server_live. Fires on the absence of the metric, because a proxy that is gone has nothing left to threshold.
+      metric: envoy_server_live
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      scope: process
+      severity: critical
