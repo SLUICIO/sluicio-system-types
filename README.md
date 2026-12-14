@@ -64,6 +64,8 @@ The full format specification lives in the app repo:
 | Apache Kafka | [`types/kafka.systemtype.yaml`](types/kafka.systemtype.yaml) | Consumer-group lag, empty groups, in-sync replicas, broker count |
 | Confluent Kafka | [`types/confluent-kafka.systemtype.yaml`](types/confluent-kafka.systemtype.yaml) | Consumer lag, cluster load, hot partitions (Confluent Cloud Metrics API) |
 | NATS | [`types/nats.systemtype.yaml`](types/nats.systemtype.yaml) | Slow consumers, client connections, server memory |
+| Apache Pulsar | [`types/pulsar.systemtype.yaml`](types/pulsar.systemtype.yaml) | A broker SCRAPED from `/metrics/` (`pulsar_*`): topic backlog, backlog age, consumers blocked on unacked messages, backlog quota evicting unread messages |
+| Apache Pulsar (OpenTelemetry) | [`types/pulsar-otel.systemtype.yaml`](types/pulsar-otel.systemtype.yaml) | The same checks for a broker that exports OTLP itself (`pulsar.broker.*`) |
 | Debezium | [`types/debezium.systemtype.yaml`](types/debezium.systemtype.yaml) | Connector connectivity, CDC lag, event-queue capacity |
 | Kubernetes | [`types/kubernetes.systemtype.yaml`](types/kubernetes.systemtype.yaml) | Node readiness, deployment availability, restart loops, failed pods and Jobs, node disk (k0s, k3s, RKE2, MicroK8s, kubeadm, EKS, AKS, GKE, OpenShift) |
 | Apache Camel | [`types/camel.systemtype.yaml`](types/camel.systemtype.yaml) | Per-route failures, dead-lettering, in-flight backlog, stopped routes, broker redeliveries, failed and slow exchanges |

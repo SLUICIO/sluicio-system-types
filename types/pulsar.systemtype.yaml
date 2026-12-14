@@ -1,0 +1,43 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: pulsar
+label: Apache Pulsar
+is_system: true
+detect_prefixes:
+    - pulsar_broker_
+checks:
+    - name: Pulsar backlog
+      description: 'Unread messages are building up on a topic: its subscriptions are consuming slower than producers publish, or not at all.'
+      metric: pulsar_msg_backlog
+      agg: max
+      op: gt
+      threshold: 10000
+      split_by: topic
+      severity: warning
+      unit: msgs
+      display: true
+    - name: Pulsar backlog age
+      description: 'The oldest unread message on a topic is more than 10 minutes old, so something downstream has stopped consuming. Reads -1 (never fires) until the broker can date it: set preciseTimeBasedBacklogQuotaCheck=true.'
+      metric: pulsar_storage_backlog_age_seconds
+      agg: max
+      op: gt
+      threshold: 600
+      split_by: topic
+      severity: warning
+      unit: s
+      display: true
+    - name: Pulsar consumer blocked
+      description: A subscription's consumer hit its unacknowledged-message limit, so the broker stopped delivering to it until it acknowledges.
+      metric: pulsar_subscription_blocked_on_unacked_messages
+      agg: max
+      op: gt
+      split_by: subscription
+      severity: warning
+    - name: Pulsar backlog evicted
+      description: A topic exceeded its backlog quota and the consumer_backlog_eviction policy deleted messages no subscription had read.
+      metric: pulsar_storage_backlog_quota_exceeded_evictions_total
+      agg: increase
+      op: gt
+      split_by: topic
+      severity: critical
+      unit: evictions
