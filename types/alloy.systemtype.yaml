@@ -1,0 +1,87 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: alloy
+label: Grafana Alloy
+is_system: false
+detect_prefixes:
+    - alloy_
+checks:
+    - name: Alloy component unhealthy
+      description: 'A component of the configuration is not working: a source that does not answer, or one that could not be built after a reload. The rest of Alloy goes on without it.'
+      metric: alloy_component_controller_running_components
+      agg: max
+      op: gt
+      attrs:
+        - key: health_type
+          op: matches
+          value: ^(unhealthy|exited)$
+      severity: warning
+      unit: components
+      display: true
+    - name: Alloy configuration rejected
+      description: The last configuration did not load and Alloy runs on the previous one. The next restart will not start at all.
+      metric: alloy_config_last_load_successful
+      agg: min
+      op: lt
+      threshold: 1
+      severity: warning
+    - name: Alloy stopped
+      description: Alloy no longer reports, so everything it collects is missing as well.
+      metric: alloy_build_info
+      agg: max
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical
+    - name: Alloy export queue filling
+      description: An OTLP exporter is queueing faster than it sends, for any signal. The default queue holds 1 000 requests and drops what comes after.
+      metric: otelcol_exporter_queue_size
+      agg: max
+      op: gt
+      threshold: 500
+      split_by: component_id
+      severity: warning
+      unit: requests
+      display: true
+    - name: Alloy failing to export traces
+      description: 'Spans were given up on after the retries: they are lost.'
+      metric: otelcol_exporter_send_failed_spans_total
+      agg: increase
+      op: gt
+      split_by: component_id
+      severity: warning
+      unit: spans
+      display: true
+    - name: Alloy refusing traces
+      description: An OTLP receiver is answering senders with an error, because what comes after it does not accept the spans.
+      metric: otelcol_receiver_refused_spans_total
+      agg: increase
+      op: gt
+      split_by: component_id
+      severity: warning
+      unit: spans
+    - name: Alloy metrics rejected
+      description: 'The remote_write endpoint refuses samples for good: wrong credentials, wrong address, or samples it does not accept. They are lost.'
+      metric: prometheus_remote_storage_samples_failed_total
+      agg: increase
+      op: gt
+      split_by: url
+      severity: warning
+      unit: samples
+    - name: Alloy metrics not getting through
+      description: 'Samples are retried over and over: the remote_write endpoint does not answer. The failed counter stays at zero during this.'
+      metric: prometheus_remote_storage_samples_retried_total
+      agg: increase
+      op: gt
+      threshold: 2000
+      split_by: url
+      severity: warning
+      unit: samples
+    - name: Alloy logs dropped
+      description: 'Log lines were dropped on the way to Loki. The firing names why: rejected, rate limited, or a line too long.'
+      metric: loki_write_dropped_entries_total
+      agg: increase
+      op: gt
+      split_by: reason
+      severity: warning
+      unit: lines

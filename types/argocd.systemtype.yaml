@@ -1,0 +1,64 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: argocd
+label: Argo CD
+is_system: true
+detect_prefixes:
+    - argocd_app_
+    - argocd_cluster_
+checks:
+    - name: Argo CD application degraded
+      description: 'The application is deployed but not healthy: a rollout that does not finish, pods that do not start, a resource that reports an error.'
+      metric: argocd_app_info
+      agg: max
+      op: gt
+      attrs:
+        - key: health_status
+          op: eq
+          value: Degraded
+      split_by: name
+      severity: warning
+      unit: apps
+      display: true
+    - name: Argo CD cannot compare application
+      description: 'Sync status is Unknown: the repository does not answer, the path or revision does not exist, or the manifests do not render. New commits are not deployed, while health keeps saying Healthy.'
+      metric: argocd_app_info
+      agg: max
+      op: gt
+      attrs:
+        - key: sync_status
+          op: eq
+          value: Unknown
+      split_by: name
+      severity: warning
+      unit: apps
+      display: true
+    - name: Argo CD sync failed
+      description: The last sync gave up, after its retries. What is running is not what is in Git. Clears on the next sync that succeeds.
+      metric: argocd_app_info
+      agg: max
+      op: gt
+      attrs:
+        - key: phase
+          op: matches
+          value: ^(Failed|Error)$
+      split_by: name
+      severity: warning
+      unit: apps
+      display: true
+    - name: Argo CD lost a cluster
+      description: The controller cannot reach a cluster it deploys to, so nothing there is synced or watched.
+      metric: argocd_cluster_connection_status
+      agg: min
+      op: lt
+      threshold: 1
+      split_by: server
+      severity: critical
+    - name: Argo CD controller stopped
+      description: The application controller no longer reports. Nothing is synced in any application. Fires on the absence of the metric, because a stopped controller emits nothing left to threshold.
+      metric: argocd_cluster_info
+      agg: max
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical

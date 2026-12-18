@@ -1,0 +1,85 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: kube-state-metrics
+label: Kubernetes (kube-state-metrics)
+is_system: true
+detect_prefixes:
+    - kube_
+checks:
+    - name: Node not ready
+      description: A node is NotReady, or the control plane has lost contact with it. Its pods are being evicted or are already gone.
+      metric: kube_node_status_condition
+      agg: min
+      op: lt
+      threshold: 1
+      attrs:
+        - key: condition
+          op: eq
+          value: Ready
+        - key: status
+          op: eq
+          value: "true"
+      split_by: node
+      severity: critical
+    - name: Deployment not available
+      description: A Deployment has fewer available replicas than its rollout strategy allows. One scaled to zero on purpose does not count.
+      metric: kube_deployment_status_condition
+      agg: max
+      op: gt
+      attrs:
+        - key: condition
+          op: eq
+          value: Available
+        - key: status
+          op: eq
+          value: "false"
+      split_by: deployment
+      severity: critical
+    - name: Container cannot start
+      description: A container is waiting in CrashLoopBackOff, on an image it cannot pull, or on configuration that does not resolve. It will not recover on its own.
+      metric: kube_pod_container_status_waiting_reason
+      agg: max
+      op: gt
+      attrs:
+        - key: reason
+          op: matches
+          value: ^(CrashLoopBackOff|ImagePullBackOff|ErrImagePull|InvalidImageName|CreateContainerConfigError|CreateContainerError)$
+      split_by: pod
+      severity: warning
+    - name: Container restart loop
+      description: 'Containers of a pod restarted repeatedly in the window: an OOM kill, a failing probe or a crash. Counts restarts that happened, not the lifetime total.'
+      metric: kube_pod_container_status_restarts_total
+      agg: increase
+      op: gt
+      threshold: 3
+      split_by: pod
+      severity: warning
+      unit: restarts
+      display: true
+    - name: Job failed
+      description: A Job gave up. Fires until the failed Job is deleted or cleaned up, which is also how long the evidence exists.
+      metric: kube_job_failed
+      agg: max
+      op: gt
+      attrs:
+        - key: condition
+          op: eq
+          value: "true"
+      split_by: job_name
+      severity: warning
+    - name: DaemonSet missing pods
+      description: A DaemonSet is not available on every node it should run on. Often the log or metric agent itself, which is how a node goes quiet without anything reporting it.
+      metric: kube_daemonset_status_number_unavailable
+      agg: max
+      op: gt
+      split_by: daemonset
+      severity: warning
+      unit: nodes
+    - name: Cluster metrics stopped
+      description: 'No node is reported any more: kube-state-metrics or the collector scraping it has stopped, so every other check here is blind.'
+      metric: kube_node_info
+      agg: max
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical

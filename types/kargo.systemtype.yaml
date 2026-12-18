@@ -1,0 +1,66 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: kargo
+label: Kargo
+is_system: true
+detect_prefixes:
+    - kargo_
+checks:
+    - name: Kargo promotion failed
+      description: The last promotion of a stage failed, so that stage still runs the previous freight. Clears on the next promotion that succeeds.
+      metric: kargo_stages_by_ready_reason
+      agg: max
+      op: gt
+      attrs:
+        - key: reason
+          op: matches
+          value: ^LastPromotion(Errored|Failed)$
+      split_by: project
+      severity: warning
+      unit: stages
+      display: true
+    - name: Kargo verification failed
+      description: A promotion went through but the verification after it did not, so the freight goes no further down the pipeline.
+      metric: kargo_stages_by_ready_reason
+      agg: max
+      op: gt
+      attrs:
+        - key: reason
+          op: matches
+          value: ^Verification(Failed|Error|Inconclusive)$
+      split_by: project
+      severity: warning
+      unit: stages
+      display: true
+    - name: Kargo stage unhealthy
+      description: What a stage deployed is not healthy, usually the Argo CD application behind it.
+      metric: kargo_stages_by_ready_reason
+      agg: max
+      op: gt
+      attrs:
+        - key: reason
+          op: eq
+          value: Unhealthy
+      split_by: project
+      severity: warning
+      unit: stages
+      display: true
+    - name: Kargo warehouse cannot find freight
+      description: 'A warehouse fails to read its repository or registry. New versions are not discovered, and nothing fails further down: the pipeline just has nothing new to promote.'
+      metric: controller_runtime_reconcile_errors_total
+      agg: increase
+      op: gt
+      attrs:
+        - key: controller
+          op: eq
+          value: warehouse
+      severity: warning
+      unit: errors
+    - name: Kargo controller stopped
+      description: The controller no longer reports, so no promotion starts or finishes. Fires on the absence of the metric.
+      metric: controller_runtime_max_concurrent_reconciles
+      agg: max
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical

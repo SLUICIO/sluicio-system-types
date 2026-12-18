@@ -1,0 +1,58 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: cert-manager
+label: cert-manager
+is_system: true
+detect_prefixes:
+    - certmanager_
+checks:
+    - name: Certificate not ready
+      description: A certificate is not issued, has expired, or no longer matches its request. A new one can fire for the minute it takes to issue.
+      metric: certmanager_certificate_ready_status
+      agg: max
+      op: gt
+      attrs:
+        - key: condition
+          op: eq
+          value: "False"
+      split_by: name
+      severity: warning
+    - name: Certificate renewal overdue
+      description: cert-manager should have renewed this certificate more than an hour ago and has not. It still works until it expires, which is the time left to fix it.
+      metric: certmanager_certificate_renewal_timestamp_seconds
+      agg: age
+      op: gt
+      threshold: 3600
+      split_by: name
+      severity: critical
+      unit: s
+    - name: Cluster issuer not ready
+      description: 'A ClusterIssuer cannot issue: its CA secret is missing, or the ACME account could not be registered. Every certificate that uses it will fail to renew.'
+      metric: certmanager_clusterissuer_ready_status
+      agg: max
+      op: gt
+      attrs:
+        - key: condition
+          op: eq
+          value: "False"
+      split_by: name
+      severity: critical
+    - name: Issuer not ready
+      description: A namespaced Issuer cannot issue, so the certificates in its namespace that use it will fail to renew.
+      metric: certmanager_issuer_ready_status
+      agg: max
+      op: gt
+      attrs:
+        - key: condition
+          op: eq
+          value: "False"
+      split_by: name
+      severity: warning
+    - name: cert-manager stopped
+      description: The controller no longer reports. Certificates keep working and nobody renews them, so this is silent until the first one expires.
+      metric: certmanager_clock_time_seconds_gauge
+      agg: max
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical

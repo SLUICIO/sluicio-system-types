@@ -1,0 +1,49 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: renovate
+label: Renovate
+is_system: false
+detect_prefixes: []
+detect_span_attrs:
+    - renovate.
+checks:
+    - name: Renovate could not start
+      description: 'The run ended before any repository was looked at: the token was refused, the platform did not answer, or the configuration is invalid.'
+      signal: trace_error
+      attrs:
+        - key: span.name
+          op: eq
+          value: config
+      scope: process
+      trace_threshold: 1
+      window_seconds: 3600
+      severity: critical
+    - name: Renovate gave up on a repository
+      description: 'A repository was abandoned: an invalid renovate.json, a repository that is missing, archived or forbidden, or an unexpected error. The run itself still counts as successful.'
+      signal: trace_attribute
+      attrs:
+        - key: span.name
+          op: eq
+          value: handleError
+      scope: process
+      trace_threshold: 1
+      window_seconds: 3600
+      severity: warning
+    - name: Renovate rate limited
+      description: A platform or registry answered 429, so lookups are skipped and updates are missed until the limit resets.
+      signal: trace_attribute
+      attrs:
+        - key: http.response.status_code
+          op: eq
+          value: "429"
+      scope: process
+      trace_threshold: 1
+      window_seconds: 3600
+      severity: warning
+    - name: Renovate did not run
+      description: No run in the last 25 hours. Dependencies go stale without anything failing. Raise the window for a schedule that is not daily.
+      signal: trace_volume
+      scope: process
+      trace_threshold: 1
+      window_seconds: 90000
+      severity: warning

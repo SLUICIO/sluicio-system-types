@@ -4,7 +4,7 @@ key: otel-collector
 label: OpenTelemetry Collector
 is_system: false
 detect_prefixes:
-    - otelcol
+    - otelcol_process_
 checks:
     - name: Collector exporter queue backlog
       description: Export queue is filling — the collector can't ship telemetry fast enough.

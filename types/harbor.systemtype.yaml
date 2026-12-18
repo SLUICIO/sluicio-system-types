@@ -1,0 +1,36 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: harbor
+label: Harbor
+is_system: true
+detect_prefixes:
+    - harbor_up
+    - harbor_health
+checks:
+    - name: Harbor unhealthy
+      description: Harbor reports itself unhealthy, or its core does not answer at all. Pushes and pulls are failing or about to.
+      metric: harbor_health
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical
+      display: true
+    - name: Harbor component down
+      description: 'One component does not answer its health check. The firing names it: without the registry no image can be pulled, without the portal only the web page is gone.'
+      metric: harbor_up
+      agg: min
+      op: lt
+      threshold: 1
+      split_by: component
+      severity: critical
+    - name: Harbor jobs waiting
+      description: The next job of a type has waited more than 10 minutes to start, so replication, scanning or garbage collection is falling behind.
+      metric: harbor_task_queue_latency
+      agg: max
+      op: gt
+      threshold: 600
+      split_by: type
+      severity: warning
+      unit: s
+      display: true

@@ -1,0 +1,21 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: harbor-jobservice
+label: Harbor job service
+is_system: true
+detect_prefixes:
+    - harbor_jobservice_
+checks:
+    - name: Harbor jobs failing
+      description: 'Background jobs are failing: replication, vulnerability scans, garbage collection or retention. Harbor itself stays healthy while they do.'
+      metric: harbor_jobservice_task_total
+      agg: increase
+      op: gt
+      attrs:
+        - key: status
+          op: eq
+          value: fail
+      split_by: type
+      severity: warning
+      unit: jobs
+      display: true
