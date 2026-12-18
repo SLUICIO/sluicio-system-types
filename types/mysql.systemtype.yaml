@@ -1,0 +1,70 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: mysql
+label: MySQL
+is_system: true
+detect_prefixes:
+    - mysql.
+checks:
+    - name: MySQL not responding
+      description: 'The collector can no longer read the server: it is down, refuses the monitoring user, or is out of connections. Fires on the absence of the metric.'
+      metric: mysql.buffer_pool.limit
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical
+    - name: MySQL refused connections
+      description: The server turned clients away because max_connections was reached. Needs mysql.connection.errors enabled in the receiver.
+      metric: mysql.connection.errors
+      agg: increase
+      op: gt
+      attrs:
+        - key: error
+          op: eq
+          value: max_connections
+      severity: critical
+      unit: refused
+    - name: MySQL connections
+      description: 'More than 120 clients are connected. The server''s default limit is 151: set this to about 80% of your max_connections.'
+      metric: mysql.threads
+      agg: max
+      op: gt
+      threshold: 120
+      attrs:
+        - key: kind
+          op: eq
+          value: connected
+      severity: warning
+      unit: connections
+      display: true
+    - name: MySQL replica behind or stopped
+      description: 'The replica is more than 5 minutes behind its source, or replication has stopped: a stopped replica reports no delay at all, so this fires on the absence of the metric too. Needs mysql.replica.time_behind_source enabled in the receiver.'
+      metric: mysql.replica.time_behind_source
+      agg: max
+      op: gt
+      threshold: 300
+      fire_on_no_data: true
+      severity: critical
+      unit: s
+      display: true
+    - name: MySQL row lock waits
+      description: Statements spent more than a minute in total waiting for rows another transaction holds. Usually one long transaction blocking many short ones.
+      metric: mysql.row_locks
+      agg: increase
+      op: gt
+      threshold: 60000
+      attrs:
+        - key: kind
+          op: eq
+          value: time
+      severity: warning
+      unit: ms
+    - name: MySQL slow queries
+      description: More than 10 statements ran longer than long_query_time, which is 10 seconds unless you changed it. Needs mysql.query.slow.count enabled in the receiver.
+      metric: mysql.query.slow.count
+      agg: increase
+      op: gt
+      threshold: 10
+      severity: warning
+      unit: queries

@@ -1,0 +1,45 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: postgresql
+label: PostgreSQL
+is_system: true
+detect_prefixes:
+    - postgresql.
+checks:
+    - name: PostgreSQL not responding
+      description: 'The collector can no longer read the server: it is down, refuses the monitoring user, or is out of connections. Fires on the absence of the metric.'
+      metric: postgresql.connection.max
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical
+    - name: PostgreSQL connections
+      description: 'A database has more than 80 open connections. The server''s default limit is 100 for all databases together, and past it new clients are refused: set this to about 80% of your max_connections.'
+      metric: postgresql.backends
+      agg: max
+      op: gt
+      threshold: 80
+      split_by: postgresql.database.name
+      severity: warning
+      unit: connections
+      display: true
+    - name: PostgreSQL deadlocks
+      description: Transactions waited for each other and the server cancelled one of them. The cancelled transaction did nothing, and its application has to retry it. Needs postgresql.deadlocks enabled in the receiver.
+      metric: postgresql.deadlocks
+      agg: increase
+      op: gt
+      split_by: postgresql.database.name
+      severity: warning
+      unit: deadlocks
+    - name: PostgreSQL standby behind or gone
+      description: A standby has more than 100 MB of changes left to apply, or no standby is connected any more. Failing over to it now would lose or delay those changes.
+      metric: postgresql.replication.data_delay
+      agg: max
+      op: gt
+      threshold: 1e+08
+      split_by: replication_client
+      fire_on_no_data: true
+      severity: critical
+      unit: bytes
+      display: true

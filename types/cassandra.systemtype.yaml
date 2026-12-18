@@ -1,0 +1,78 @@
+# Sluicio system type — import via System types → Import, or share it.
+format: sluicio/system-type/v1
+key: cassandra
+label: Apache Cassandra
+is_system: true
+detect_prefixes:
+    - cassandra.
+checks:
+    - name: Cassandra not responding
+      description: No node reports any more under this service. Fires on the absence of the metric. With several nodes in one service, a single lost node shows up as missed writes instead.
+      metric: cassandra.storage.load
+      agg: min
+      op: lt
+      threshold: 1
+      fire_on_no_data: true
+      severity: critical
+    - name: Cassandra unavailable
+      description: Requests were refused because too few replicas are up for the consistency level they asked for. Those reads and writes did not happen.
+      metric: cassandra.client.request.error
+      agg: increase
+      op: gt
+      attrs:
+        - key: cassandra.status
+          op: eq
+          value: unavailable
+      split_by: cassandra.operation
+      severity: critical
+      unit: requests
+    - name: Cassandra request failures
+      description: A replica gave up on a request, most often a read that passed too many deleted rows (tombstones).
+      metric: cassandra.client.request.error
+      agg: increase
+      op: gt
+      attrs:
+        - key: cassandra.status
+          op: eq
+          value: failure
+      split_by: cassandra.operation
+      severity: warning
+      unit: requests
+    - name: Cassandra request timeouts
+      description: More than 10 requests got no answer from enough replicas in time. A write that timed out may still have been saved.
+      metric: cassandra.client.request.error
+      agg: increase
+      op: gt
+      threshold: 10
+      attrs:
+        - key: cassandra.status
+          op: eq
+          value: timeout
+      split_by: cassandra.operation
+      severity: warning
+      unit: requests
+    - name: Cassandra node missing writes
+      description: Another node in the cluster did not take its writes, so this one is keeping them as hints. Hints are kept for 3 hours by default; a node away longer than that needs a repair.
+      metric: cassandra.storage.hints.count
+      agg: increase
+      op: gt
+      severity: warning
+      unit: hints
+    - name: Cassandra compactions behind
+      description: More than 100 compactions are waiting. Reads get slower and the disk fills while they do.
+      metric: cassandra.compaction.tasks.pending
+      agg: max
+      op: gt
+      threshold: 100
+      severity: warning
+      unit: tasks
+      display: true
+    - name: Cassandra slow requests
+      description: The slowest 1% of requests take more than a second.
+      metric: cassandra.client.request.latency.p99
+      agg: max
+      op: gt
+      threshold: 1
+      split_by: cassandra.operation
+      severity: warning
+      unit: s
